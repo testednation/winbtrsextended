@@ -115,7 +115,7 @@ Installation
 ### Option 1: Inno Setup Installer (Recommended)
 
 Download and run `WinBtrfs-1.11.0-Setup.exe` from the
-[Releases](https://github.com/testednation/winbtrfs/releases) page. The
+[Releases](https://github.com/testednation/winbtrsextended/releases) page. The
 installer automatically registers `btrfs.inf` and `btrfs-vol.inf`, applies the
 `UpgradedSystem = 1` Code Integrity policy registry tweak so Secure Boot can
 remain enabled, sets `Compress = 0` / `CompressForce = 0`, and prompts to reboot.

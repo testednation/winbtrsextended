@@ -16,7 +16,7 @@
 
 #define MyAppName "WinBtrfs"
 #define MyAppPublisher "WinBtrfs (testednation fork)"
-#define MyAppURL "https://github.com/testednation/winbtrfs"
+#define MyAppURL "https://github.com/testednation/winbtrsextended"
 
 [Setup]
 AppId={{7A9B4C2E-6F1D-4E8A-9B3C-2D5E8F1A4B7C}
