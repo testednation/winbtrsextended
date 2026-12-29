@@ -240,7 +240,9 @@ jobs:
             $iscc = (Get-Command iscc.exe -ErrorAction Stop).Source
           }
           Write-Host "Using ISCC: $iscc"
-          & $iscc "/DMyAppVersion=$ver" "installer\winbtrfs.iss"
+          $stageAbs = (Resolve-Path "dist\stage").Path
+          $outAbs = (Resolve-Path "dist").Path
+          & $iscc "/DMyAppVersion=$ver" "/DStageDir=$stageAbs" "/DOutputDirPath=$outAbs" "installer\winbtrfs.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
           # Create portable ZIP

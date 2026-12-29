@@ -94,7 +94,7 @@ Source: "{#StageDir}\aarch64\mkbtrfs.exe"; DestDir: "{app}\aarch64"; Flags: igno
 
 [Registry]
 ; Documented WinBtrfs Secure Boot Code Integrity policy registry tweak
-Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\CI\Policy"; ValueType: dword; ValueName: "UpgradedSystem"; ValueData: "1"; Flags: uninsneveruninstall; Tasks: upgradedsystem
+Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\CI\Policy"; ValueType: dword; ValueName: "UpgradedSystem"; ValueData: "1"; Tasks: upgradedsystem
 
 ; Explicit disabled-compression driver defaults
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\btrfs"; ValueType: dword; ValueName: "Compress"; ValueData: "0"; Tasks: disablecompress
@@ -119,7 +119,7 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 [Code]
 function GetArchSubDir(): string;
 begin
-  if IsARM64 then
+  if ProcessorArchitecture = paARM64 then
     Result := ExpandConstant('{app}\aarch64')
   else if Is64BitInstallMode then
     Result := ExpandConstant('{app}\amd64')
