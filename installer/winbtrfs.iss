@@ -53,7 +53,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "upgradedsystem"; Description: "Keep Secure Boot enabled: apply Code Integrity policy tweak (UpgradedSystem = 1)"; GroupDescription: "Secure Boot & Code Integrity (Windows 10/11 / Server 2025 / Insider):"; Flags: checkedonce
 Name: "disablecompress"; Description: "Write Compress=0 and CompressForce=0 defaults to Btrfs service registry key"; GroupDescription: "Driver Configuration:"; Flags: checkedonce
-Name: "removecipolicy"; Description: "Remove Windows 11 / Server 2025+ cross-certificate block policy ({8F9CB695-5D48-48D6-A329-7202B44607E3}) via CiTool"; GroupDescription: "Secure Boot & Code Integrity (Windows 10/11 / Server 2025 / Insider):"; Flags: unchecked
+Name: "removecipolicy"; Description: "Remove Windows 11 / Server 2025+ cross-certificate block policy ({{8F9CB695-5D48-48D6-A329-7202B44607E3}) via CiTool"; GroupDescription: "Secure Boot & Code Integrity (Windows 10/11 / Server 2025 / Insider):"; Flags: unchecked
 Name: "addpath"; Description: "Add mkbtrfs.exe directory to system PATH"; GroupDescription: "Additional Options:"; Flags: checkedonce
 
 [Files]
@@ -111,7 +111,7 @@ Filename: "{sys}\rundll32.exe"; Parameters: "setupapi.dll,InstallHinfSection Def
 ; Stage PnP volume driver into Windows Driver Store
 Filename: "{sys}\pnputil.exe"; Parameters: "/add-driver ""{app}\btrfs-vol.inf"" /install"; StatusMsg: "Registering WinBtrfs volume driver package..."; Flags: runhidden waituntilterminated
 ; Optional: remove Windows 11 / Server 2025+ cross-certificate driver block policy
-Filename: "{sys}\CiTool.exe"; Parameters: "--remove-policy ""{{8F9CB695-5D48-48D6-A329-7202B44607E3}}"""; StatusMsg: "Removing cross-certificate driver block policy..."; Flags: runhidden waituntilterminated; Tasks: removecipolicy; Check: FileExists(ExpandConstant('{sys}\CiTool.exe'))
+Filename: "{sys}\CiTool.exe"; Parameters: "--remove-policy ""{{8F9CB695-5D48-48D6-A329-7202B44607E3}"""; StatusMsg: "Removing cross-certificate driver block policy..."; Flags: runhidden waituntilterminated; Tasks: removecipolicy; Check: FileExists(ExpandConstant('{sys}\CiTool.exe'))
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall-driver.ps1"""; RunOnceId: "UninstallWinBtrfsDriver"; Flags: runhidden waituntilterminated
