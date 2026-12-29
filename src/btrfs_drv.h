@@ -1672,6 +1672,10 @@ static __inline void print_open_trees(device_extension* Vcb) {
 }
 
 static __inline bool write_fcb_compressed(fcb* fcb) {
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    UNUSED(fcb);
+    return false;
+#else
     if (fcb->inode_item.flags & BTRFS_INODE_NODATACOW)
         return false;
 
@@ -1692,6 +1696,7 @@ static __inline bool write_fcb_compressed(fcb* fcb) {
         return true;
 
     return false;
+#endif
 }
 
 #ifdef DEBUG_FCB_REFCOUNTS

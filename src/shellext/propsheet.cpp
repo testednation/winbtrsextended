@@ -570,6 +570,11 @@ void BtrfsPropSheet::change_inode_flag(HWND hDlg, uint64_t flag, UINT state) {
         flags_set = ~flag;
     }
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    EnableWindow(GetDlgItem(hDlg, IDC_COMPRESS), false);
+    EnableWindow(GetDlgItem(hDlg, IDC_COMPRESS_TYPE), false);
+    EnableWindow(GetDlgItem(hDlg, IDC_NODATACOW), true);
+#else
     if (flags & BTRFS_INODE_NODATACOW && flags_set & BTRFS_INODE_NODATACOW) {
         EnableWindow(GetDlgItem(hDlg, IDC_COMPRESS), false);
         EnableWindow(GetDlgItem(hDlg, IDC_COMPRESS_TYPE), false);
@@ -579,6 +584,7 @@ void BtrfsPropSheet::change_inode_flag(HWND hDlg, uint64_t flag, UINT state) {
     }
 
     EnableWindow(GetDlgItem(hDlg, IDC_NODATACOW), !(flags & BTRFS_INODE_COMPRESS) || !(flags_set & BTRFS_INODE_COMPRESS));
+#endif
 
     flags_changed = true;
 
@@ -974,10 +980,14 @@ void BtrfsPropSheet::init_propsheet(HWND hwndDlg) {
     set_check_box(hwndDlg, IDC_NODATACOW, min_flags & BTRFS_INODE_NODATACOW, max_flags & BTRFS_INODE_NODATACOW);
     set_check_box(hwndDlg, IDC_COMPRESS, min_flags & BTRFS_INODE_COMPRESS, max_flags & BTRFS_INODE_COMPRESS);
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    EnableWindow(GetDlgItem(hwndDlg, IDC_COMPRESS), false);
+#else
     if (min_flags & BTRFS_INODE_NODATACOW || max_flags & BTRFS_INODE_NODATACOW)
         EnableWindow(GetDlgItem(hwndDlg, IDC_COMPRESS), false);
     else if (min_flags & BTRFS_INODE_COMPRESS || max_flags & BTRFS_INODE_COMPRESS)
         EnableWindow(GetDlgItem(hwndDlg, IDC_NODATACOW), false);
+#endif
 
     comptype = GetDlgItem(hwndDlg, IDC_COMPRESS_TYPE);
 
@@ -1007,7 +1017,11 @@ void BtrfsPropSheet::init_propsheet(HWND hwndDlg) {
         compress_type = min_compression_type;
     }
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    EnableWindow(comptype, false);
+#else
     EnableWindow(comptype, max_flags & BTRFS_INODE_COMPRESS);
+#endif
 
     i = 0;
     while (perm_controls[i] != 0) {

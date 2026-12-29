@@ -24,12 +24,22 @@
 #define _WIN32_WINNT 0x0A00
 
 #include <windows.h>
+#include <winioctl.h>
 #include <winternl.h>
 #include <string>
 #include <vector>
 #include <stdint.h>
 #include "../btrfs.h"
 #include "../btrfsioctl.h"
+
+#if defined(__MINGW64_VERSION_MAJOR) && __MINGW64_VERSION_MAJOR < 12
+typedef struct _DUPLICATE_EXTENTS_DATA {
+    HANDLE FileHandle;
+    LARGE_INTEGER SourceFileOffset;
+    LARGE_INTEGER TargetFileOffset;
+    LARGE_INTEGER ByteCount;
+} DUPLICATE_EXTENTS_DATA, *PDUPLICATE_EXTENTS_DATA;
+#endif
 
 using namespace std;
 

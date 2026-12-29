@@ -1,0 +1,7 @@
+build/
+dist/
+wdk_pkgs/
+*.user
+*.suo
+.vs/
+out/

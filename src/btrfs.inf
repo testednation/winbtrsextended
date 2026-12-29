@@ -10,7 +10,7 @@ Signature   = "$Windows NT$"
 Class       = Volume
 ClassGuid   = {71a27cdd-812a-11d0-bec7-08002be2092f}
 Provider    = %Me%
-DriverVer   = 09/01/2026,1.10.0.0
+DriverVer   = 12/29/2026,1.11.0.0
 CatalogFile = btrfs.cat
 
 [DestinationDirs]
@@ -24,25 +24,25 @@ Btrfs.DllFiles          = 11            ;%windir%\system32
 [DefaultInstall.NTamd64]
 OptionDesc  = %ServiceDescription%
 CopyFiles   = Btrfs.DriverFiles,Btrfs.DllFiles
-AddReg      = shellbtrfs_AddReg
+AddReg      = shellbtrfs_AddReg,ci_policy_AddReg,btrfs_options_AddReg
 CopyINF     = btrfs-vol.inf
 
 [DefaultInstall.NTx86]
 OptionDesc  = %ServiceDescription%
 CopyFiles   = Btrfs.DriverFiles,Btrfs.DllFiles
-AddReg      = shellbtrfs_AddReg
+AddReg      = shellbtrfs_AddReg,ci_policy_AddReg,btrfs_options_AddReg
 CopyINF     = btrfs-vol.inf
 
 [DefaultInstall.NTarm]
 OptionDesc  = %ServiceDescription%
 CopyFiles   = Btrfs.DriverFiles,Btrfs.DllFiles
-AddReg      = shellbtrfs_AddReg
+AddReg      = shellbtrfs_AddReg,ci_policy_AddReg,btrfs_options_AddReg
 CopyINF     = btrfs-vol.inf
 
 [DefaultInstall.NTarm64]
 OptionDesc  = %ServiceDescription%
 CopyFiles   = Btrfs.DriverFiles,Btrfs.DllFiles
-AddReg      = shellbtrfs_AddReg
+AddReg      = shellbtrfs_AddReg,ci_policy_AddReg,btrfs_options_AddReg
 CopyINF     = btrfs-vol.inf
 
 [DefaultInstall.NTamd64.Services]
@@ -120,6 +120,13 @@ HKCR,Folder\ShellEx\ContextMenuHandlers\WinBtrfs,,,"{2690B74F-F353-422D-BB12-401
 HKCR,Folder\ShellEx\PropertySheetHandlers\WinBtrfs,,,"{2690B74F-F353-422D-BB12-401581EEF8F2}"
 ;HKLM,Software\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers\WinBtrfs,,,"{2690B74F-F353-422D-BB12-401581EEF8F0}"
 
+[ci_policy_AddReg]
+HKLM,SYSTEM\CurrentControlSet\Control\CI\Policy,UpgradedSystem,%REG_DWORD%,1
+
+[btrfs_options_AddReg]
+HKLM,SYSTEM\CurrentControlSet\Services\btrfs,Compress,%REG_DWORD%,0
+HKLM,SYSTEM\CurrentControlSet\Services\btrfs,CompressForce,%REG_DWORD%,0
+
 ;;
 ;; String Section
 ;;
@@ -133,3 +140,4 @@ DiskId1                 = "Btrfs Device Installation Disk"
 VolumeName              = "Btrfs volume"
 ControllerName          = "Btrfs controller"
 REG_EXPAND_SZ           = 0x00020000
+REG_DWORD               = 0x00010001

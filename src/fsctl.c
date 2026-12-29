@@ -1020,11 +1020,16 @@ static NTSTATUS create_subvol(device_extension* Vcb, PFILE_OBJECT FileObject, vo
 
     rootfcb->created = true;
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    rootfcb->prop_compression = PropCompression_None;
+    rootfcb->prop_compression_changed = false;
+#else
     if (fileref->fcb->inode_item.flags & BTRFS_INODE_COMPRESS)
         rootfcb->inode_item.flags |= BTRFS_INODE_COMPRESS;
 
     rootfcb->prop_compression = fileref->fcb->prop_compression;
     rootfcb->prop_compression_changed = rootfcb->prop_compression != PropCompression_None;
+#endif
 
     r->lastinode = rootfcb->inode;
 
@@ -1372,6 +1377,9 @@ static NTSTATUS set_inode_info(PFILE_OBJECT FileObject, void* data, ULONG length
         }
 
         fcb->inode_item.flags = bsii->flags;
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+        fcb->inode_item.flags &= ~(uint64_t)BTRFS_INODE_COMPRESS;
+#endif
 
         if (fcb->inode_item.flags & BTRFS_INODE_NODATACOW)
             fcb->inode_item.flags |= BTRFS_INODE_NODATASUM;
@@ -1401,6 +1409,9 @@ static NTSTATUS set_inode_info(PFILE_OBJECT FileObject, void* data, ULONG length
         fcb->inode_item.gid = bsii->gid;
 
     if (bsii->compression_type_changed) {
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+        fcb->prop_compression = PropCompression_None;
+#else
         switch (bsii->compression_type) {
             case BTRFS_COMPRESS_ANY:
                 fcb->prop_compression = PropCompression_None;
@@ -1418,6 +1429,7 @@ static NTSTATUS set_inode_info(PFILE_OBJECT FileObject, void* data, ULONG length
                 fcb->prop_compression = PropCompression_ZSTD;
             break;
         }
+#endif
 
         fcb->prop_compression_changed = true;
     }
@@ -3958,11 +3970,16 @@ static NTSTATUS mknod(device_extension* Vcb, PFILE_OBJECT FileObject, void* data
             fcb->inode_item.flags |= BTRFS_INODE_NODATASUM;
     }
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    fcb->prop_compression = PropCompression_None;
+    fcb->prop_compression_changed = false;
+#else
     if (parfcb->inode_item.flags & BTRFS_INODE_COMPRESS)
         fcb->inode_item.flags |= BTRFS_INODE_COMPRESS;
 
     fcb->prop_compression = parfcb->prop_compression;
     fcb->prop_compression_changed = fcb->prop_compression != PropCompression_None;
+#endif
 
     fcb->inode_item_changed = true;
 
@@ -4505,6 +4522,11 @@ static NTSTATUS fsctl_set_xattr(device_extension* Vcb, PFILE_OBJECT FileObject, 
         Status = STATUS_SUCCESS;
         goto end;
     } else if (bsxa->namelen == sizeof(EA_PROP_COMPRESSION) - 1 && RtlCompareMemory(bsxa->data, EA_PROP_COMPRESSION, sizeof(EA_PROP_COMPRESSION) - 1) == sizeof(EA_PROP_COMPRESSION) - 1) {
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+        fcb->prop_compression = PropCompression_None;
+        fcb->inode_item.flags &= ~(uint64_t)BTRFS_INODE_COMPRESS;
+        fcb->inode_item_changed = true;
+#else
         static const char lzo[] = "lzo";
         static const char zlib[] = "zlib";
         static const char zstd[] = "zstd";
@@ -4522,6 +4544,7 @@ static NTSTATUS fsctl_set_xattr(device_extension* Vcb, PFILE_OBJECT FileObject, 
             fcb->inode_item.flags |= BTRFS_INODE_COMPRESS;
             fcb->inode_item_changed = true;
         }
+#endif
 
         fcb->prop_compression_changed = true;
         mark_fcb_dirty(fcb);

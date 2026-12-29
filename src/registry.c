@@ -214,8 +214,14 @@ NTSTATUS registry_load_volume_options(device_extension* Vcb) {
         }
     } while (NT_SUCCESS(Status));
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    options->compress = false;
+    options->compress_force = false;
+    options->compress_type = 0;
+#else
     if (!options->compress && options->compress_force)
         options->compress = true;
+#endif
 
     if (options->zlib_level > 9)
         options->zlib_level = 9;
@@ -810,6 +816,11 @@ void read_registry(PUNICODE_STRING regpath, bool refresh) {
     get_registry_value(h, L"Compress", REG_DWORD, &mount_compress, sizeof(mount_compress));
     get_registry_value(h, L"CompressForce", REG_DWORD, &mount_compress_force, sizeof(mount_compress_force));
     get_registry_value(h, L"CompressType", REG_DWORD, &mount_compress_type, sizeof(mount_compress_type));
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    mount_compress = 0;
+    mount_compress_force = 0;
+    mount_compress_type = 0;
+#endif
     get_registry_value(h, L"ZlibLevel", REG_DWORD, &mount_zlib_level, sizeof(mount_zlib_level));
     get_registry_value(h, L"FlushInterval", REG_DWORD, &mount_flush_interval, sizeof(mount_flush_interval));
     get_registry_value(h, L"MaxInline", REG_DWORD, &mount_max_inline, sizeof(mount_max_inline));

@@ -1,61 +1,306 @@
-name: build
-on: [push]
-env:
-   PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/etc/eselect/wine/bin
-   PKCS11CERT: 'pkcs11:model=cryptoCertum%203.5;manufacturer=Certum%20common%20profile%20v.1;serial=4104172474395433;token=profil%20standardowy;id=%AE%02%5B%6F%A9%52%9E%BF%25%CD%66%83%10%61%38%BA%97%7A%4B%2C;object=Open%20Source%20Developer%20Mark%20Harmstone;type=cert'
-   PKCS11KEY: 'pkcs11:model=cryptoCertum%203.5;manufacturer=Certum%20common%20profile%20v.1;serial=4104172474395433;token=profil%20standardowy;id=%AE%02%5B%6F%A9%52%9E%BF%25%CD%66%83%10%61%38%BA%97%7A%4B%2C;object=Open%20Source%20Developer%20Mark%20Harmstone;type=private'
+name: Build and Release
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
-  cmake:
-    runs-on: msvc-wine
-    container:
-      volumes:
-        - /var/run/pcscd/pcscd.comm:/var/run/pcscd/pcscd.comm
+  build-mingw:
+    name: Build x86 & x64 (MinGW-w64)
+    runs-on: ubuntu-latest
     steps:
-      - run: echo "SHORT_SHA=`echo ${{ github.sha }} | cut -c1-8`" >> $GITHUB_ENV
-      - run: git clone --recurse-submodules -j`nproc` ${{ github.server_url }}/${{ github.repository }} ${SHORT_SHA}
-      - run: cd ${SHORT_SHA} && git checkout ${{ github.sha }}
-      - run: mkdir -p build/debug/{amd64,x86,aarch64,arm}
-      - run: mkdir -p build/release/{amd64,x86,aarch64,arm}
-      - run: mkdir -p build/pdb/{debug,release}/{amd64,x86,aarch64,arm}
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-amd64.cmake -DCMAKE_BUILD_TYPE=Debug -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/debug/amd64 && cmake --build build/debug/amd64 --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-x86.cmake -DCMAKE_BUILD_TYPE=Debug -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/debug/x86 && cmake --build build/debug/x86 --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-aarch64.cmake -DCMAKE_BUILD_TYPE=Debug -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/debug/aarch64 && cmake --build build/debug/aarch64 --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-armv7.cmake -DCMAKE_BUILD_TYPE=Debug -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/debug/arm && cmake --build build/debug/arm --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-amd64.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/release/amd64 && cmake --build build/release/amd64 --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-x86.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/release/x86 && cmake --build build/release/x86 --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-aarch64.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/release/aarch64 && cmake --build build/release/aarch64 --parallel `nproc`
-      - run: cmake -DCMAKE_TOOLCHAIN_FILE=msvc-armv7.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo -DWITH_TEST=OFF -S ${SHORT_SHA} -B build/release/arm && cmake --build build/release/arm --parallel `nproc`
-      - run: mv build/debug/amd64/*.pdb build/pdb/debug/amd64/
-      - run: mv build/debug/x86/*.pdb build/pdb/debug/x86/
-      - run: mv build/debug/aarch64/*.pdb build/pdb/debug/aarch64/
-      - run: mv build/debug/arm/*.pdb build/pdb/debug/arm/
-      - run: mv build/release/amd64/*.pdb build/pdb/release/amd64/
-      - run: mv build/release/x86/*.pdb build/pdb/release/x86/
-      - run: mv build/release/aarch64/*.pdb build/pdb/release/aarch64/
-      - run: mv build/release/arm/*.pdb build/pdb/release/arm/
-      - run: cp ${SHORT_SHA}/src/{btrfs,btrfs-vol}.inf build/debug/
-      - run: cp ${SHORT_SHA}/src/{btrfs,btrfs-vol}.inf build/release/
-      - run: stampinf -f build/debug/btrfs.inf -d \* -v \*
-      - run: stampinf -f build/debug/btrfs-vol.inf -d \* -v \*
-      - run: stampinf -f build/release/btrfs.inf -d \* -v \*
-      - run: stampinf -f build/release/btrfs-vol.inf -d \* -v \*
-      - run: cd build/debug && makecat ../../${SHORT_SHA}/src/btrfs.cdf
-      - run: cd build/release && makecat ../../${SHORT_SHA}/src/btrfs.cdf
-      - env:
-          PIN: ${{ secrets.PIN }}
-        run: for i in build/{debug,release}/btrfs.cat; do osslsigncode sign -pkcs11module /usr/lib64/libcrypto3PKCS.so -pkcs11cert "${PKCS11CERT}" -key "${PKCS11KEY}?pin-value=${PIN}" -certs ${SHORT_SHA}/ci/codesigning-chain.pem -ts http://timestamp.digicert.com -in $i -out tmp && mv tmp $i; done
-      - env:
-          PIN: ${{ secrets.PIN }}
-        run: for i in build/{debug,release}/{amd64,x86,aarch64,arm}/{btrfs.sys,mkbtrfs.exe,shellbtrfs.dll,ubtrfs.dll}; do osslsigncode sign -pkcs11module /usr/lib64/libcrypto3PKCS.so -pkcs11cert "${PKCS11CERT}" -key "${PKCS11KEY}?pin-value=${PIN}" -certs ${SHORT_SHA}/ci/codesigning-chain.pem -ts http://timestamp.digicert.com -ph -in $i -out tmp && mv tmp $i; done
-      - uses: actions/upload-artifact@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          name: ${{ github.sha }}
-          overwrite: true
+          submodules: recursive
+
+      - name: Install MinGW-w64 toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 gcc-mingw-w64-i686 g++-mingw-w64-i686 binutils-mingw-w64 cmake ninja-build
+
+      - name: Build x86 Release
+        run: |
+          cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=mingw-x86.cmake -DCMAKE_BUILD_TYPE=Release -DDISABLE_COMPRESSION=ON -DWITH_TEST=OFF -B build/x86
+          cmake --build build/x86 --parallel $(nproc)
+          mkdir -p out/x86
+          cp build/x86/{btrfs.sys,shellbtrfs.dll,ubtrfs.dll,mkbtrfs.exe} out/x86/
+
+      - name: Build x64 Release (verification)
+        run: |
+          cmake -G Ninja -DCMAKE_TOOLCHAIN_FILE=mingw-amd64.cmake -DCMAKE_BUILD_TYPE=Release -DDISABLE_COMPRESSION=ON -DWITH_TEST=OFF -B build/amd64
+          cmake --build build/amd64 --parallel $(nproc)
+          mkdir -p out/amd64-mingw
+          cp build/amd64/{btrfs.sys,shellbtrfs.dll,ubtrfs.dll,mkbtrfs.exe} out/amd64-mingw/
+
+      - name: PE import audit (zero non-system DLLs)
+        run: |
+          set -e
+          for f in out/x86/{btrfs.sys,shellbtrfs.dll,ubtrfs.dll,mkbtrfs.exe}; do
+            echo "=== x86 $(basename "$f") ==="
+            i686-w64-mingw32-objdump -p "$f" | grep "DLL Name:"
+            if i686-w64-mingw32-objdump -p "$f" | grep -iE "libgcc|libstdc|libwinpthread"; then
+              echo "ERROR: non-system MinGW DLL import detected in $f"
+              exit 1
+            fi
+          done
+          for f in out/amd64-mingw/{btrfs.sys,shellbtrfs.dll,ubtrfs.dll,mkbtrfs.exe}; do
+            echo "=== x64 $(basename "$f") ==="
+            x86_64-w64-mingw32-objdump -p "$f" | grep "DLL Name:"
+            if x86_64-w64-mingw32-objdump -p "$f" | grep -iE "libgcc|libstdc|libwinpthread"; then
+              echo "ERROR: non-system MinGW DLL import detected in $f"
+              exit 1
+            fi
+          done
+
+      - name: Upload MinGW x86 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: winbtrfs-x86
+          path: out/x86/*
+
+  build-windows-and-package:
+    name: Build MSVC + WDK 28000, Inno Setup & Release
+    needs: build-mingw
+    runs-on: windows-latest
+    env:
+      WDK_VERSION: "10.0.28000.3231"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download x86 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: winbtrfs-x86
+          path: dist/stage/x86
+
+      - name: Install WDK ${{ env.WDK_VERSION }} NuGet packages
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path wdk_pkgs | Out-Null
+          nuget install Microsoft.Windows.WDK.x64 -Version $env:WDK_VERSION -OutputDirectory wdk_pkgs -NonInteractive
+          nuget install Microsoft.Windows.WDK.ARM64 -Version $env:WDK_VERSION -OutputDirectory wdk_pkgs -NonInteractive
+          Get-ChildItem wdk_pkgs -Depth 3
+
+      - name: Locate WDK x64 headers and libraries
+        id: wdk-x64
+        shell: pwsh
+        run: |
+          $ntifs = Get-ChildItem -Path wdk_pkgs -Filter "ntifs.h" -Recurse | Where-Object { $_.FullName -match 'WDK\.x64' } | Select-Object -First 1
+          if (-not $ntifs) { throw "Could not locate ntifs.h in WDK.x64 NuGet package" }
+          $kmInc = $ntifs.DirectoryName
+          $incRoot = Split-Path $kmInc -Parent
+          $incDirs = @($kmInc)
+          foreach ($sub in @("km\crt", "shared", "um")) {
+            $p = Join-Path $incRoot $sub
+            if (Test-Path $p) { $incDirs += $p }
+          }
+          $ntos = Get-ChildItem -Path wdk_pkgs -Filter "ntoskrnl.lib" -Recurse | Where-Object { $_.FullName -match 'WDK\.x64' -and $_.FullName -match 'x64' } | Select-Object -First 1
+          if (-not $ntos) { throw "Could not locate x64 ntoskrnl.lib in WDK.x64 NuGet package" }
+          $kmLib = $ntos.DirectoryName
+          $incList = $incDirs -join ';'
+          Write-Host "WDK x64 Include: $incList"
+          Write-Host "WDK x64 Lib: $kmLib"
+          "include_dir=$incList" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "lib_dir=$kmLib" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build x64 (amd64) with MSVC + WDK ${{ env.WDK_VERSION }}
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
+          echo VSDIR=%VSDIR%
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat"
+          cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDISABLE_COMPRESSION=ON -DWITH_TEST=OFF -DWDK_INCLUDE_DIR="${{ steps.wdk-x64.outputs.include_dir }}" -DWDK_LIB_DIR="${{ steps.wdk-x64.outputs.lib_dir }}" -B build/amd64
+          cmake --build build/amd64 --parallel
+          if not exist dist\stage\amd64 mkdir dist\stage\amd64
+          if not exist dist\pdb\amd64 mkdir dist\pdb\amd64
+          copy /Y build\amd64\btrfs.sys dist\stage\amd64\
+          copy /Y build\amd64\shellbtrfs.dll dist\stage\amd64\
+          copy /Y build\amd64\ubtrfs.dll dist\stage\amd64\
+          copy /Y build\amd64\mkbtrfs.exe dist\stage\amd64\
+          copy /Y build\amd64\*.pdb dist\pdb\amd64\
+
+      - name: Build ARM64 (aarch64) with MSVC + WDK ${{ env.WDK_VERSION }} (if ARM64 toolset installed)
+        shell: pwsh
+        run: |
+          $vsdir = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $arm64Cl = Get-ChildItem -Path "$vsdir\VC\Tools\MSVC" -Filter "cl.exe" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'Hostx64\\arm64\\' } | Select-Object -First 1
+          if (-not $arm64Cl) {
+            Write-Host "MSVC ARM64 cross-compiler not preinstalled on this runner; skipping ARM64 build."
+            exit 0
+          }
+          $ntifs = Get-ChildItem -Path wdk_pkgs -Filter "ntifs.h" -Recurse | Where-Object { $_.FullName -match 'WDK\.ARM64' } | Select-Object -First 1
+          $ntos = Get-ChildItem -Path wdk_pkgs -Filter "ntoskrnl.lib" -Recurse | Where-Object { $_.FullName -match 'WDK\.ARM64' -and $_.FullName -match 'arm64' } | Select-Object -First 1
+          if (-not $ntifs -or -not $ntos) {
+            Write-Host "WDK ARM64 headers/libs not found; skipping ARM64 build."
+            exit 0
+          }
+          $kmInc = $ntifs.DirectoryName
+          $incRoot = Split-Path $kmInc -Parent
+          $incDirs = @($kmInc)
+          foreach ($sub in @("km\crt", "shared", "um")) {
+            $p = Join-Path $incRoot $sub
+            if (Test-Path $p) { $incDirs += $p }
+          }
+          $incList = $incDirs -join ';'
+          $kmLib = $ntos.DirectoryName
+          cmd /c "call `"$vsdir\VC\Auxiliary\Build\vcvarsamd64_arm64.bat`" && cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDISABLE_COMPRESSION=ON -DWITH_TEST=OFF -DWDK_INCLUDE_DIR=`"$incList`" -DWDK_LIB_DIR=`"$kmLib`" -B build/aarch64 && cmake --build build/aarch64 --parallel"
+          if ($LASTEXITCODE -eq 0 -and (Test-Path build/aarch64/btrfs.sys)) {
+            New-Item -ItemType Directory -Force -Path dist/stage/aarch64, dist/pdb/aarch64 | Out-Null
+            Copy-Item build/aarch64/btrfs.sys, build/aarch64/shellbtrfs.dll, build/aarch64/ubtrfs.dll, build/aarch64/mkbtrfs.exe dist/stage/aarch64/
+            Copy-Item build/aarch64/*.pdb dist/pdb/aarch64/ -ErrorAction SilentlyContinue
+          } else {
+            Write-Host "ARM64 build skipped or failed gracefully (exit $LASTEXITCODE)."
+          }
+
+      - name: Stage INF files, generate SHA-256 catalog (btrfs.cat), build Inno Setup installer & portable ZIP
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # Extract version from CMakeLists.txt
+          $cmake = Get-Content CMakeLists.txt -Raw
+          if ($cmake -match 'project\(btrfs\s+VERSION\s+([0-9]+\.[0-9]+\.[0-9]+)\)') {
+            $ver = $Matches[1]
+          } else {
+            throw "Failed to parse version from CMakeLists.txt"
+          }
+          Write-Host "Packaging WinBtrfs v$ver"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Copy-Item src/btrfs.inf, src/btrfs-vol.inf, installer/apply-secureboot-tweak.reg, installer/uninstall-driver.ps1, LICENCE, README.md dist/stage/
+
+          # Generate filtered CDF matching staged architectures and build btrfs.cat
+          $makecat = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter "makecat.exe" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $makecat) {
+            $makecat = Get-ChildItem -Path wdk_pkgs -Filter "makecat.exe" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          }
+          if ($makecat) {
+            Write-Host "Using makecat: $($makecat.FullName)"
+            $cdfLines = Get-Content src/btrfs.cdf
+            $filtered = New-Object System.Collections.Generic.List[string]
+            $inFiles = $false
+            $keepEntry = $true
+            foreach ($line in $cdfLines) {
+              if ($line -match '^\[CatalogFiles\]') {
+                $inFiles = $true
+                $filtered.Add($line)
+                continue
+              }
+              if (-not $inFiles) {
+                $filtered.Add($line)
+                continue
+              }
+              if ($line -match '^<HASH>[^=]+ATTR\d+=') {
+                if ($keepEntry) { $filtered.Add($line) }
+              } elseif ($line -match '^<HASH>[^=]+=(.+)$') {
+                $relPath = $Matches[1].Trim()
+                $fullPath = Join-Path "dist\stage" $relPath
+                if (Test-Path $fullPath) {
+                  $keepEntry = $true
+                  $filtered.Add($line)
+                } else {
+                  $keepEntry = $false
+                }
+              } else {
+                $filtered.Add($line)
+              }
+            }
+            $cdfOut = Resolve-Path "dist\stage" | ForEach-Object { Join-Path $_.Path "btrfs-stage.cdf" }
+            $filtered | Set-Content -Path $cdfOut -Encoding ASCII
+            Push-Location dist\stage
+            & $makecat.FullName -v btrfs-stage.cdf
+            if ($LASTEXITCODE -ne 0) { throw "makecat failed with exit code $LASTEXITCODE" }
+            Remove-Item btrfs-stage.cdf -Force
+            Pop-Location
+          } else {
+            Write-Warning "makecat.exe not found; continuing without regenerating btrfs.cat"
+          }
+
+          # Build Inno Setup 6 installer
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command iscc.exe -ErrorAction Stop).Source
+          }
+          Write-Host "Using ISCC: $iscc"
+          & $iscc "/DMyAppVersion=$ver" "installer\winbtrfs.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+          # Create portable ZIP
+          $portableZip = "dist\WinBtrfs-$ver-portable.zip"
+          if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
+          Compress-Archive -Path "dist\stage\*" -DestinationPath $portableZip -CompressionLevel Optimal
+
+          # Create PDB symbols ZIP
+          $pdbZip = "dist\WinBtrfs-$ver-pdb.zip"
+          if (Test-Path $pdbZip) { Remove-Item $pdbZip -Force }
+          Compress-Archive -Path "dist\pdb\*" -DestinationPath $pdbZip -CompressionLevel Optimal
+
+          # Generate SHA256SUMS.txt
+          $releaseFiles = @(
+            "dist\WinBtrfs-$ver-Setup.exe",
+            "dist\WinBtrfs-$ver-portable.zip",
+            "dist\WinBtrfs-$ver-pdb.zip"
+          )
+          $sums = foreach ($rf in $releaseFiles) {
+            $h = (Get-FileHash -Path $rf -Algorithm SHA256).Hash.ToLower()
+            "$h  $(Split-Path $rf -Leaf)"
+          }
+          $sums | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "dist\SHA256SUMS.txt"
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: winbtrfs-release-${{ steps.package.outputs.version }}
           path: |
-            build/**/btrfs.sys
-            build/**/mkbtrfs.exe
-            build/**/shellbtrfs.dll
-            build/**/ubtrfs.dll
-            build/**/*.inf
-            build/**/*.cat
-            build/pdb
+            dist/WinBtrfs-*-Setup.exe
+            dist/WinBtrfs-*-portable.zip
+            dist/WinBtrfs-*-pdb.zip
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = "${{ steps.package.outputs.version }}"
+          $notes = @"
+          ## WinBtrfs v$ver (No-Compression & Secure Boot Edition)
+
+          ### Highlights
+          - **Write compression disabled** (`WINBTRFS_DISABLE_COMPRESSION`): All newly written regular and inline extents are stored uncompressed; registry `Compress`/`CompressForce` flags are forced off; inode compression inheritance and shell extension compression toggles are disabled. Reading existing Linux-compressed extents (zlib, LZO, Zstd) remains fully supported.
+          - **Secure Boot Code Integrity policy tweak (`UpgradedSystem = 1`)**: Built into both `btrfs.inf`, `WinBtrfs-$ver-Setup.exe`, and standalone `apply-secureboot-tweak.reg` (`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`) so Secure Boot can remain enabled (reboot required).
+          - **Latest Windows Server Insider & WDK `${{ env.WDK_VERSION }}` updates**: Added `FileStatBasicInformation` (class 77) support for Windows 11 24H2/25H2/26H2, Windows Server 2025, and Windows Server 2028 (vNext) Insider Preview (Build 29706+); updated `btrfs.cdf` to SHA-256 (`CatalogVersion=2`) with Server 2022/2025 and 24H2/25H2 OS attributes; built natively with MSVC + WDK `${{ env.WDK_VERSION }}`.
+          - **Inno Setup 6 Installer (`WinBtrfs-$ver-Setup.exe`)**: Automated elevated driver + shell extension installation (`amd64` + `x86` + `aarch64` where built), `UpgradedSystem=1` registry tweak, disabled compression defaults, optional Windows 11 / Server 2025+ cross-certificate policy removal via `CiTool.exe`, PATH setup for `mkbtrfs.exe`, and clean `pnputil` uninstaller.
+
+          ### Release Artifacts
+          - `WinBtrfs-$ver-Setup.exe` — Inno Setup 6 Windows Installer
+          - `WinBtrfs-$ver-portable.zip` — Portable driver package (`btrfs.inf`, `btrfs-vol.inf`, `btrfs.cat`, `amd64/`, `x86/`, helper scripts)
+          - `WinBtrfs-$ver-pdb.zip` — Debug symbols (PDBs)
+          - `SHA256SUMS.txt` — SHA-256 verification checksums
+          "@
+          $exists = $false
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+          if ($exists) {
+            gh release upload $tag "dist\WinBtrfs-$ver-Setup.exe" "dist\WinBtrfs-$ver-portable.zip" "dist\WinBtrfs-$ver-pdb.zip" "dist\SHA256SUMS.txt" --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag "dist\WinBtrfs-$ver-Setup.exe" "dist\WinBtrfs-$ver-portable.zip" "dist\WinBtrfs-$ver-pdb.zip" "dist\SHA256SUMS.txt" --title "WinBtrfs v$ver" --notes $notes --repo $env:GITHUB_REPOSITORY
+          }

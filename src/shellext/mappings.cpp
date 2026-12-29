@@ -14,6 +14,31 @@
 
 using namespace std;
 
+#if !defined(__cpp_lib_out_ptr)
+template<typename Smart>
+class compat_out_ptr_t {
+public:
+    using pointer = typename Smart::pointer;
+
+    explicit compat_out_ptr_t(Smart& s) noexcept : smart(s), ptr(nullptr) {}
+    ~compat_out_ptr_t() { smart.reset(ptr); }
+
+    compat_out_ptr_t(const compat_out_ptr_t&) = delete;
+    compat_out_ptr_t& operator=(const compat_out_ptr_t&) = delete;
+
+    operator pointer*() noexcept { return &ptr; }
+
+private:
+    Smart& smart;
+    pointer ptr;
+};
+
+template<typename Smart>
+compat_out_ptr_t<Smart> out_ptr(Smart& s) noexcept {
+    return compat_out_ptr_t<Smart>(s);
+}
+#endif
+
 static const WCHAR UID_REG_PATH[] = L"SYSTEM\\CurrentControlSet\\Services\\btrfs\\Mappings";
 static const WCHAR GID_REG_PATH[] = L"SYSTEM\\CurrentControlSet\\Services\\btrfs\\GroupMappings";
 

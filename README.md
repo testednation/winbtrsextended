@@ -1,10 +1,37 @@
-WinBtrfs v1.10
---------------
+WinBtrfs v1.11.0
+----------------
 
 WinBtrfs is a Windows driver for the next-generation Linux filesystem Btrfs.
 A reimplementation from scratch, it contains no code from the Linux kernel,
-and should work on any version from Windows XP onwards. It is also included
-as part of the free operating system [ReactOS](https://www.reactos.org/).
+and should work on any version from Windows XP onwards, including Windows 11
+(24H2/25H2/26H1/26H2), Windows Server 2025, and Windows Server 2028 (vNext)
+Insider Preview (Build 29706+). It is also included as part of the free
+operating system [ReactOS](https://www.reactos.org/).
+
+### Fork Changes (v1.11.0 — No-Compression & Secure Boot Edition)
+
+* **Write compression disabled (`WINBTRFS_DISABLE_COMPRESSION`)**: All newly
+  written regular and inline extents are stored uncompressed, registry
+  `Compress`/`CompressForce` flags are forced off, inode compression inheritance
+  and property toggles are disabled in both the driver and shell extension.
+  Reading existing compressed extents (zlib, LZO, Zstd) created on Linux remains
+  fully supported.
+* **Secure Boot Code Integrity policy tweak (`UpgradedSystem = 1`)**: Both
+  `src/btrfs.inf` and the Inno Setup installer (`WinBtrfs-1.11.0-Setup.exe`)
+  apply `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`
+  (DWORD) so you can keep Secure Boot enabled (reboot required). A standalone
+  `apply-secureboot-tweak.reg` is also bundled.
+* **Latest Windows Server Insider & WDK 10.0.28000.3231 updates**: Added kernel
+  support for `FileStatBasicInformation` (class 77, Windows 11 24H2 / Windows
+  Server 2025 / Windows Server 2028 Insider Preview), updated `btrfs.cdf` to
+  SHA-256 (`CatalogVersion=2`) with Windows 11 24H2/25H2 and Windows Server
+  2022/2025/Insider OS targets, and modernized CI to build with the latest
+  Windows Server runner and WDK NuGet (`10.0.28000.3231`).
+* **Inno Setup 6 Installer (`WinBtrfs-1.11.0-Setup.exe`)**: One-click elevated
+  installer supporting x64, ARM64, and x86 with automated INF/PnP driver
+  registration, Secure Boot CI policy tweak, disabled compression registry
+  defaults, optional Windows 11 / Server 2025+ cross-certificate policy removal
+  via `CiTool.exe`, PATH setup for `mkbtrfs.exe`, and clean uninstallation.
 
 If your Btrfs filesystem is on a MD software RAID device created by Linux, you
 will also need [WinMD](https://github.com/maharmstone/winmd) to get this to appear
@@ -50,8 +77,8 @@ Features
 * Asynchronous reading and writing
 * Partition-less Btrfs volumes
 * Per-volume registry mount options (see below)
-* zlib compression
-* LZO compression
+* Reading existing zlib, LZO, and Zstd compressed extents (write compression
+  disabled by default in this build via `-DDISABLE_COMPRESSION=ON`)
 * LXSS ("Ubuntu on Windows") support
 * Balancing (including resuming balances started on Linux)
 * Device addition and removal
@@ -64,8 +91,8 @@ Features
 * Free space tree (compat_ro flag `free_space_cache`)
 * Shrinking and expanding
 * Passthrough of permissions etc. for LXSS
-* Zstd compression
 * Windows 10 case-sensitive directory flag
+* Windows 11 24H2 / Windows Server 2025 / Server 2028 Insider `FileStatBasicInformation`
 * Oplocks
 * Metadata UUID incompat flag (Linux 5.0)
 * Three- and four-disk RAID1 (Linux 5.5)
@@ -85,17 +112,26 @@ Todo
 Installation
 ------------
 
-To install the driver, [download and extract the latest release](https://github.com/maharmstone/btrfs/releases),
-right-click btrfs.inf, and choose Install. The driver is signed, so should work out
-of the box on modern versions of Windows.
+### Option 1: Inno Setup Installer (Recommended)
 
-If you using Windows 10 or 11 and have Secure Boot enabled, you may have to make a Registry
-change in order for the driver to be loaded - see [below](#secureboot). It's easier though
-just to turn off Secure Boot in your BIOS, unless you have a particular need for it. Bear in
-mind that Windows 11 soft-requires Secure Boot to be installed, but will work fine afterwords
-with it turned off.
+Download and run `WinBtrfs-1.11.0-Setup.exe` from the
+[Releases](https://github.com/testednation/winbtrfs/releases) page. The
+installer automatically registers `btrfs.inf` and `btrfs-vol.inf`, applies the
+`UpgradedSystem = 1` Code Integrity policy registry tweak so Secure Boot can
+remain enabled, sets `Compress = 0` / `CompressForce = 0`, and prompts to reboot.
 
-WinBtrfs is also available on the following package managers:
+### Option 2: Manual INF Installation (Portable ZIP)
+
+Download and extract `WinBtrfs-1.11.0-portable.zip`, right-click `btrfs.inf`,
+and choose **Install**, then reboot. `btrfs.inf` automatically writes the
+`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1` registry
+tweak (or you can import `apply-secureboot-tweak.reg` manually).
+
+If you are using Windows 10, Windows 11, or Windows Server 2025 / Insider with
+Secure Boot enabled, see [below](#secureboot) for details on the `UpgradedSystem`
+Code Integrity policy tweak and the Windows 11 / Server 2025+ driver policy.
+
+Upstream WinBtrfs is also available on the following package managers:
 
 * [Chocolatey](https://chocolatey.org/packages/winbtrfs)
 ```
@@ -334,6 +370,12 @@ mountvol S: /d
 
 Changelog
 ---------
+
+v1.11.0 (2026-12-29):
+* Disabled write compression (`WINBTRFS_DISABLE_COMPRESSION`, enabled by default via `-DDISABLE_COMPRESSION=ON`): all new regular and inline writes are stored uncompressed, registry `Compress`/`CompressForce` options are forced off, inode compression inheritance and shell extension compression toggles are disabled, while decompression of existing compressed extents remains intact
+* Added documented Secure Boot Code Integrity policy registry tweak (`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`) directly into `btrfs.inf`, the Inno Setup installer, and standalone `apply-secureboot-tweak.reg`
+* Updated for latest Windows Server Insider Preview (Windows Server 2028 vNext Build 29706 / Windows Server 2025 / Windows 11 24H2-26H2): added `FileStatBasicInformation` (class 77) support, updated `btrfs.cdf` to SHA-256 (`CatalogVersion=2`) with Server 2022/2025 and 24H2/25H2 OS targets, and added WDK 10.0.28000.3231 NuGet + MinGW-w64 11+/GCC 13 build support
+* Added Inno Setup 6 installer (`installer/winbtrfs.iss`) producing `WinBtrfs-1.11.0-Setup.exe` with automated INF/PnP driver installation, Secure Boot CI tweak, optional Windows 11 / Server 2025+ cross-certificate policy removal via `CiTool.exe`, PATH integration, and clean PowerShell uninstaller
 
 v1.10 (2026-09-01):
 * Added support for writing free-space bitmaps (reading was already supported)

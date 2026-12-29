@@ -1,8 +1,13 @@
 cmake_minimum_required(VERSION 3.15)
 
-project(btrfs VERSION 1.10.0)
+project(btrfs VERSION 1.11.0)
 
 option(WITH_TEST "Compile test program" ON)
+option(DISABLE_COMPRESSION "Disable write compression" ON)
+
+if(DISABLE_COMPRESSION)
+    add_compile_definitions(WINBTRFS_DISABLE_COMPRESSION)
+endif()
 
 if(MSVC) # cmake bug 15170
     if(MSVC_C_ARCHITECTURE_ID STREQUAL "X86")
@@ -159,10 +164,27 @@ elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
 endif()
 
 if(MSVC)
-    include_directories("$ENV{WindowsSdkDir}Include\\$ENV{WindowsSDKLibVersion}km")
-    link_directories("$ENV{WindowsSdkDir}Lib\\$ENV{WindowsSDKLibVersion}km\\${MS_ARCH}")
+    if(DEFINED WDK_INCLUDE_DIR AND NOT WDK_INCLUDE_DIR STREQUAL "")
+        include_directories(${WDK_INCLUDE_DIR})
+    elseif(DEFINED ENV{WDK_INCLUDE_DIR} AND NOT "$ENV{WDK_INCLUDE_DIR}" STREQUAL "")
+        include_directories("$ENV{WDK_INCLUDE_DIR}")
+    else()
+        include_directories("$ENV{WindowsSdkDir}Include\\$ENV{WindowsSDKLibVersion}km")
+    endif()
+
+    if(DEFINED WDK_LIB_DIR AND NOT WDK_LIB_DIR STREQUAL "")
+        link_directories(${WDK_LIB_DIR})
+    elseif(DEFINED ENV{WDK_LIB_DIR} AND NOT "$ENV{WDK_LIB_DIR}" STREQUAL "")
+        link_directories("$ENV{WDK_LIB_DIR}")
+    else()
+        link_directories("$ENV{WindowsSdkDir}Lib\\$ENV{WindowsSDKLibVersion}km\\${MS_ARCH}")
+    endif()
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND WIN32)
-    include_directories("${CMAKE_FIND_ROOT_PATH}/usr/include/ddk")
+    if(EXISTS "${CMAKE_FIND_ROOT_PATH}/usr/include/ddk")
+        include_directories("${CMAKE_FIND_ROOT_PATH}/usr/include/ddk")
+    elseif(EXISTS "${CMAKE_FIND_ROOT_PATH}/include/ddk")
+        include_directories("${CMAKE_FIND_ROOT_PATH}/include/ddk")
+    endif()
 endif()
 
 add_library(btrfs SHARED ${SRC_FILES})

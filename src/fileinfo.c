@@ -135,12 +135,42 @@ typedef struct _FILE_LINKS_FULL_ID_INFORMATION {
 #define FILE_LINK_FORCE_RESIZE_TARGET_SR                  0x080
 #define FILE_LINK_FORCE_RESIZE_SOURCE_SR                  0x100
 
+#ifndef FILE_DISPOSITION_DELETE
+#define FILE_DISPOSITION_DO_NOT_DELETE                    0x00000000
+#define FILE_DISPOSITION_DELETE                           0x00000001
+#define FILE_DISPOSITION_POSIX_SEMANTICS                  0x00000002
+#define FILE_DISPOSITION_FORCE_IMAGE_SECTION_CHECK        0x00000004
+#define FILE_DISPOSITION_ON_CLOSE                         0x00000008
+#define FILE_DISPOSITION_IGNORE_READONLY_ATTRIBUTE        0x00000010
+#endif
+
 #else
 
 #define FILE_RENAME_INFORMATION_EX FILE_RENAME_INFORMATION
 #define FILE_LINK_INFORMATION_EX FILE_LINK_INFORMATION
 
 #endif
+
+// Windows 11 24H2 / Windows Server 2025 / Windows Server 2028 Insider (Build 26048+)
+#define BTRFS_FileStatBasicInformation ((enum _FILE_INFORMATION_CLASS)77)
+
+typedef struct _BTRFS_FILE_STAT_BASIC_INFORMATION {
+    LARGE_INTEGER FileId;
+    LARGE_INTEGER CreationTime;
+    LARGE_INTEGER LastAccessTime;
+    LARGE_INTEGER LastWriteTime;
+    LARGE_INTEGER ChangeTime;
+    LARGE_INTEGER AllocationSize;
+    LARGE_INTEGER EndOfFile;
+    ULONG FileAttributes;
+    ULONG ReparseTag;
+    ULONG NumberOfLinks;
+    ULONG DeviceType;
+    ULONG DeviceCharacteristics;
+    ULONG Reserved;
+    LARGE_INTEGER VolumeSerialNumber;
+    FILE_ID_128 FileId128;
+} BTRFS_FILE_STAT_BASIC_INFORMATION;
 
 static NTSTATUS set_basic_information(device_extension* Vcb, PIRP Irp, PFILE_OBJECT FileObject) {
     FILE_BASIC_INFORMATION* fbi = Irp->AssociatedIrp.SystemBuffer;
@@ -804,11 +834,16 @@ static NTSTATUS create_directory_fcb(device_extension* Vcb, root* r, fcb* parfcb
 
     fcb->created = true;
 
+#ifdef WINBTRFS_DISABLE_COMPRESSION
+    fcb->prop_compression = PropCompression_None;
+    fcb->prop_compression_changed = false;
+#else
     if (parfcb->inode_item.flags & BTRFS_INODE_COMPRESS)
         fcb->inode_item.flags |= BTRFS_INODE_COMPRESS;
 
     fcb->prop_compression = parfcb->prop_compression;
     fcb->prop_compression_changed = fcb->prop_compression != PropCompression_None;
+#endif
 
     fcb->hash_ptrs = ExAllocatePoolWithTag(PagedPool, sizeof(LIST_ENTRY*) * 256, ALLOC_TAG);
     if (!fcb->hash_ptrs) {
@@ -5274,6 +5309,73 @@ static NTSTATUS fill_in_file_stat_lx_information(FILE_STAT_LX_INFORMATION* fsli,
     return STATUS_SUCCESS;
 }
 
+static NTSTATUS fill_in_file_stat_basic_information(BTRFS_FILE_STAT_BASIC_INFORMATION* fsbi, fcb* fcb, ccb* ccb, LONG* length) {
+    struct btrfs_inode_item* ii;
+    PDEVICE_OBJECT dev;
+
+    fsbi->FileId.QuadPart = make_file_id(fcb->subvol, fcb->inode);
+
+    if (fcb->ads)
+        ii = &ccb->fileref->parent->fcb->inode_item;
+    else
+        ii = &fcb->inode_item;
+
+    if (fcb == fcb->Vcb->dummy_fcb) {
+        LARGE_INTEGER time;
+
+        KeQuerySystemTime(&time);
+        fsbi->CreationTime = fsbi->LastAccessTime = fsbi->LastWriteTime = fsbi->ChangeTime = time;
+    } else {
+        fsbi->CreationTime.QuadPart = unix_time_to_win(&ii->otime);
+        fsbi->LastAccessTime.QuadPart = unix_time_to_win(&ii->atime);
+        fsbi->LastWriteTime.QuadPart = unix_time_to_win(&ii->mtime);
+        fsbi->ChangeTime.QuadPart = unix_time_to_win(&ii->ctime);
+    }
+
+    if (fcb->ads) {
+        fsbi->AllocationSize.QuadPart = fsbi->EndOfFile.QuadPart = fcb->adsdata.Length;
+        fsbi->FileAttributes = ccb->fileref->parent->fcb->atts == 0 ? FILE_ATTRIBUTE_NORMAL : ccb->fileref->parent->fcb->atts;
+    } else {
+        fsbi->AllocationSize.QuadPart = fcb_alloc_size(fcb);
+        fsbi->EndOfFile.QuadPart = S_ISDIR(fcb->inode_item.mode) ? 0 : fcb->inode_item.size;
+        fsbi->FileAttributes = fcb->atts == 0 ? FILE_ATTRIBUTE_NORMAL : fcb->atts;
+    }
+
+    if (fcb->type == BTRFS_FT_SOCK)
+        fsbi->ReparseTag = IO_REPARSE_TAG_AF_UNIX;
+    else if (fcb->type == BTRFS_FT_FIFO)
+        fsbi->ReparseTag = IO_REPARSE_TAG_LX_FIFO;
+    else if (fcb->type == BTRFS_FT_CHRDEV)
+        fsbi->ReparseTag = IO_REPARSE_TAG_LX_CHR;
+    else if (fcb->type == BTRFS_FT_BLKDEV)
+        fsbi->ReparseTag = IO_REPARSE_TAG_LX_BLK;
+    else if (!(fsbi->FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+        fsbi->ReparseTag = 0;
+    else
+        fsbi->ReparseTag = get_reparse_tag_fcb(fcb);
+
+    if (fcb->type == BTRFS_FT_SOCK || fcb->type == BTRFS_FT_FIFO || fcb->type == BTRFS_FT_CHRDEV || fcb->type == BTRFS_FT_BLKDEV)
+        fsbi->FileAttributes |= FILE_ATTRIBUTE_REPARSE_POINT;
+
+    if (fcb->ads)
+        fsbi->NumberOfLinks = ccb->fileref->parent->fcb->inode_item.nlink;
+    else
+        fsbi->NumberOfLinks = fcb->inode_item.nlink;
+
+    dev = fcb->Vcb->Vpb ? fcb->Vcb->Vpb->RealDevice : NULL;
+    fsbi->DeviceType = dev ? dev->DeviceType : FILE_DEVICE_DISK;
+    fsbi->DeviceCharacteristics = dev ? dev->Characteristics : 0;
+    fsbi->Reserved = 0;
+
+    RtlCopyMemory(&fsbi->VolumeSerialNumber, &fcb->Vcb->superblock.fsid[8], sizeof(uint64_t));
+    RtlCopyMemory(&fsbi->FileId128.Identifier[0], &fcb->inode, sizeof(uint64_t));
+    RtlCopyMemory(&fsbi->FileId128.Identifier[sizeof(uint64_t)], &fcb->subvol->id, sizeof(uint64_t));
+
+    *length -= sizeof(BTRFS_FILE_STAT_BASIC_INFORMATION);
+
+    return STATUS_SUCCESS;
+}
+
 static NTSTATUS fill_in_file_case_sensitive_information(FILE_CASE_SENSITIVE_INFORMATION* fcsi, fcb* fcb, LONG* length) {
     fcsi->Flags = fcb->case_sensitive ? FILE_CS_FLAG_CASE_SENSITIVE_DIR : 0;
 
@@ -5643,6 +5745,23 @@ static NTSTATUS query_info(device_extension* Vcb, PFILE_OBJECT FileObject, PIRP 
             ExAcquireResourceSharedLite(&Vcb->tree_lock, true);
             Status = fill_in_hard_link_full_id_information(flfii, fileref, Irp, &length);
             ExReleaseResourceLite(&Vcb->tree_lock);
+
+            break;
+        }
+
+        case BTRFS_FileStatBasicInformation:
+        {
+            BTRFS_FILE_STAT_BASIC_INFORMATION* fsbi = Irp->AssociatedIrp.SystemBuffer;
+
+            if (IrpSp->Parameters.QueryFile.Length < sizeof(BTRFS_FILE_STAT_BASIC_INFORMATION)) {
+                WARN("overflow\n");
+                Status = STATUS_BUFFER_OVERFLOW;
+                goto exit;
+            }
+
+            TRACE("FileStatBasicInformation\n");
+
+            Status = fill_in_file_stat_basic_information(fsbi, fcb, ccb, &length);
 
             break;
         }
