@@ -101,7 +101,7 @@ jobs:
           $kmInc = $ntifs.DirectoryName
           $incRoot = Split-Path $kmInc -Parent
           $incDirs = @($kmInc)
-          foreach ($sub in @("km\crt", "shared", "um")) {
+          foreach ($sub in @("shared")) {
             $p = Join-Path $incRoot $sub
             if (Test-Path $p) { $incDirs += $p }
           }
@@ -120,8 +120,11 @@ jobs:
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set VSDIR=%%i
           echo VSDIR=%VSDIR%
           call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b %errorlevel%
           cmake -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDISABLE_COMPRESSION=ON -DWITH_TEST=OFF -DWDK_INCLUDE_DIR="${{ steps.wdk-x64.outputs.include_dir }}" -DWDK_LIB_DIR="${{ steps.wdk-x64.outputs.lib_dir }}" -B build/amd64
+          if errorlevel 1 exit /b %errorlevel%
           cmake --build build/amd64 --parallel
+          if errorlevel 1 exit /b %errorlevel%
           if not exist dist\stage\amd64 mkdir dist\stage\amd64
           if not exist dist\pdb\amd64 mkdir dist\pdb\amd64
           copy /Y build\amd64\btrfs.sys dist\stage\amd64\
@@ -148,7 +151,7 @@ jobs:
           $kmInc = $ntifs.DirectoryName
           $incRoot = Split-Path $kmInc -Parent
           $incDirs = @($kmInc)
-          foreach ($sub in @("km\crt", "shared", "um")) {
+          foreach ($sub in @("shared")) {
             $p = Join-Path $incRoot $sub
             if (Test-Path $p) { $incDirs += $p }
           }

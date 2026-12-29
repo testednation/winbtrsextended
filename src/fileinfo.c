@@ -146,8 +146,58 @@ typedef struct _FILE_LINKS_FULL_ID_INFORMATION {
 
 #else
 
+#ifndef FILE_RENAME_REPLACE_IF_EXISTS
+typedef struct _FILE_RENAME_INFORMATION_EX {
+    union {
+        BOOLEAN ReplaceIfExists;
+        ULONG Flags;
+    };
+    HANDLE RootDirectory;
+    ULONG FileNameLength;
+    WCHAR FileName[1];
+} FILE_RENAME_INFORMATION_EX, *PFILE_RENAME_INFORMATION_EX;
+
+typedef struct _FILE_LINK_INFORMATION_EX {
+    union {
+        BOOLEAN ReplaceIfExists;
+        ULONG Flags;
+    };
+    HANDLE RootDirectory;
+    ULONG FileNameLength;
+    WCHAR FileName[1];
+} FILE_LINK_INFORMATION_EX, *PFILE_LINK_INFORMATION_EX;
+
+#define FILE_RENAME_REPLACE_IF_EXISTS                       0x001
+#define FILE_RENAME_POSIX_SEMANTICS                         0x002
+#define FILE_RENAME_SUPPRESS_PIN_STATE_INHERITANCE          0x004
+#define FILE_RENAME_SUPPRESS_STORAGE_RESERVE_INHERITANCE    0x008
+#define FILE_RENAME_NO_INCREASE_AVAILABLE_SPACE             0x010
+#define FILE_RENAME_NO_DECREASE_AVAILABLE_SPACE             0x020
+#define FILE_RENAME_IGNORE_READONLY_ATTRIBUTE               0x040
+#define FILE_RENAME_FORCE_RESIZE_TARGET_SR                  0x080
+#define FILE_RENAME_FORCE_RESIZE_SOURCE_SR                  0x100
+
+#define FILE_LINK_REPLACE_IF_EXISTS                         0x001
+#define FILE_LINK_POSIX_SEMANTICS                           0x002
+#define FILE_LINK_SUPPRESS_STORAGE_RESERVE_INHERITANCE      0x008
+#define FILE_LINK_NO_INCREASE_AVAILABLE_SPACE               0x010
+#define FILE_LINK_NO_DECREASE_AVAILABLE_SPACE               0x020
+#define FILE_LINK_IGNORE_READONLY_ATTRIBUTE                 0x040
+#define FILE_LINK_FORCE_RESIZE_TARGET_SR                    0x080
+#define FILE_LINK_FORCE_RESIZE_SOURCE_SR                    0x100
+#else
 #define FILE_RENAME_INFORMATION_EX FILE_RENAME_INFORMATION
 #define FILE_LINK_INFORMATION_EX FILE_LINK_INFORMATION
+#endif
+
+#ifndef FILE_DISPOSITION_DELETE
+#define FILE_DISPOSITION_DO_NOT_DELETE                      0x00000000
+#define FILE_DISPOSITION_DELETE                             0x00000001
+#define FILE_DISPOSITION_POSIX_SEMANTICS                    0x00000002
+#define FILE_DISPOSITION_FORCE_IMAGE_SECTION_CHECK          0x00000004
+#define FILE_DISPOSITION_ON_CLOSE                           0x00000008
+#define FILE_DISPOSITION_IGNORE_READONLY_ATTRIBUTE          0x00000010
+#endif
 
 #endif
 
