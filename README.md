@@ -1,11 +1,13 @@
-WinBtrfs v1.11.0
+ButterNT v1.11.0
 ----------------
 
-WinBtrfs is a Windows driver for the next-generation Linux filesystem Btrfs.
+> ButterNT is an independent fork of [WinBtrfs](https://github.com/maharmstone/btrfs) by Mark Harmstone. It is not affiliated with or endorsed by the WinBtrfs project. Thanks to Mark for creating WinBtrfs.
+
+ButterNT is a Windows driver for the next-generation Linux filesystem Btrfs.
 A reimplementation from scratch, it contains no code from the Linux kernel,
 and should work on any version from Windows XP onwards, including Windows 11
 (24H2/25H2/26H1/26H2), Windows Server 2025, and Windows Server 2028 (vNext)
-Insider Preview (Build 29706+). It is also included as part of the free
+Insider Preview (Build 29706+). The upstream WinBtrfs is also included as part of the free
 operating system [ReactOS](https://www.reactos.org/).
 
 ### Fork Changes (v1.11.0 — No-Compression & Secure Boot Edition)
@@ -17,7 +19,7 @@ operating system [ReactOS](https://www.reactos.org/).
   Reading existing compressed extents (zlib, LZO, Zstd) created on Linux remains
   fully supported.
 * **Secure Boot Code Integrity policy tweak (`UpgradedSystem = 1`)**: Both
-  `src/btrfs.inf` and the Inno Setup installer (`WinBtrfs-1.11.0-Setup.exe`)
+  `src/btrfs.inf` and the Inno Setup installer (`ButterNT-1.11.0-Setup.exe`)
   apply `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`
   (DWORD) so you can keep Secure Boot enabled (reboot required). A standalone
   `apply-secureboot-tweak.reg` is also bundled.
@@ -27,7 +29,7 @@ operating system [ReactOS](https://www.reactos.org/).
   SHA-256 (`CatalogVersion=2`) with Windows 11 24H2/25H2 and Windows Server
   2022/2025/Insider OS targets, and modernized CI to build with the latest
   Windows Server runner and WDK NuGet (`10.0.28000.3231`).
-* **Inno Setup 6 Installer (`WinBtrfs-1.11.0-Setup.exe`)**: One-click elevated
+* **Inno Setup 6 Installer (`ButterNT-1.11.0-Setup.exe`)**: One-click elevated
   installer supporting x64, ARM64, and x86 with automated INF/PnP driver
   registration, Secure Boot CI policy tweak, disabled compression registry
   defaults, optional Windows 11 / Server 2025+ cross-certificate policy removal
@@ -114,15 +116,15 @@ Installation
 
 ### Option 1: Inno Setup Installer (Recommended)
 
-Download and run `WinBtrfs-1.11.0-Setup.exe` from the
-[Releases](https://github.com/testednation/winbtrsextended/releases) page. The
+Download and run `ButterNT-1.11.0-Setup.exe` from the
+[Releases](https://github.com/testednation/butternt/releases) page. The
 installer automatically registers `btrfs.inf` and `btrfs-vol.inf`, applies the
 `UpgradedSystem = 1` Code Integrity policy registry tweak so Secure Boot can
 remain enabled, sets `Compress = 0` / `CompressForce = 0`, and prompts to reboot.
 
 ### Option 2: Manual INF Installation (Portable ZIP)
 
-Download and extract `WinBtrfs-1.11.0-portable.zip`, right-click `btrfs.inf`,
+Download and extract `ButterNT-1.11.0-portable.zip`, right-click `btrfs.inf`,
 and choose **Install**, then reboot. `btrfs.inf` automatically writes the
 `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1` registry
 tweak (or you can import `apply-secureboot-tweak.reg` manually).
@@ -375,7 +377,7 @@ v1.11.0 (2026-12-29):
 * Disabled write compression (`WINBTRFS_DISABLE_COMPRESSION`, enabled by default via `-DDISABLE_COMPRESSION=ON`): all new regular and inline writes are stored uncompressed, registry `Compress`/`CompressForce` options are forced off, inode compression inheritance and shell extension compression toggles are disabled, while decompression of existing compressed extents remains intact
 * Added documented Secure Boot Code Integrity policy registry tweak (`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`) directly into `btrfs.inf`, the Inno Setup installer, and standalone `apply-secureboot-tweak.reg`
 * Updated for latest Windows Server Insider Preview (Windows Server 2028 vNext Build 29706 / Windows Server 2025 / Windows 11 24H2-26H2): added `FileStatBasicInformation` (class 77) support, updated `btrfs.cdf` to SHA-256 (`CatalogVersion=2`) with Server 2022/2025 and 24H2/25H2 OS targets, and added WDK 10.0.28000.3231 NuGet + MinGW-w64 11+/GCC 13 build support
-* Added Inno Setup 6 installer (`installer/winbtrfs.iss`) producing `WinBtrfs-1.11.0-Setup.exe` with automated INF/PnP driver installation, Secure Boot CI tweak, optional Windows 11 / Server 2025+ cross-certificate policy removal via `CiTool.exe`, PATH integration, and clean PowerShell uninstaller
+* Added Inno Setup 6 installer (`installer/winbtrfs.iss`) producing `ButterNT-1.11.0-Setup.exe` with automated INF/PnP driver installation, Secure Boot CI tweak, optional Windows 11 / Server 2025+ cross-certificate policy removal via `CiTool.exe`, PATH integration, and clean PowerShell uninstaller
 
 v1.10 (2026-09-01):
 * Added support for writing free-space bitmaps (reading was already supported)
@@ -686,7 +688,7 @@ v0.1 (2016-02-21):
 Debug log
 ---------
 
-WinBtrfs has three levels of debug messages: errors and FIXMEs, warnings, and traces.
+ButterNT has three levels of debug messages: errors and FIXMEs, warnings, and traces.
 The release version of the driver only displays the errors and FIXMEs, which it logs
 via `DbgPrint`. You can view these messages via the Microsoft program DebugView, available
 at https://technet.microsoft.com/en-gb/sysinternals/debugview.

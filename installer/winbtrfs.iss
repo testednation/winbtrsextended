@@ -1,4 +1,4 @@
-; WinBtrfs Inno Setup 6 Installer Script
+; ButterNT Inno Setup 6 Installer Script
 ; Copyright (c) 2016-2026 Mark Harmstone / testednation fork
 ; Licensed under the GNU Lesser General Public License v3.0 (LGPL-3.0)
 
@@ -14,9 +14,9 @@
   #define OutputDirPath "..\dist"
 #endif
 
-#define MyAppName "WinBtrfs"
-#define MyAppPublisher "WinBtrfs (testednation fork)"
-#define MyAppURL "https://github.com/testednation/winbtrsextended"
+#define MyAppName "ButterNT"
+#define MyAppPublisher "ButterNT (testednation)"
+#define MyAppURL "https://github.com/testednation/butternt"
 
 [Setup]
 AppId={{7A9B4C2E-6F1D-4E8A-9B3C-2D5E8F1A4B7C}
@@ -32,7 +32,7 @@ DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile=..\LICENCE
 OutputDir={#OutputDirPath}
-OutputBaseFilename=WinBtrfs-{#MyAppVersion}-Setup
+OutputBaseFilename=ButterNT-{#MyAppVersion}-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -45,7 +45,7 @@ MinVersion=6.1sp1
 VersionInfoVersion={#MyAppVersion}.0
 VersionInfoProductName={#MyAppName}
 VersionInfoProductVersion={#MyAppVersion}
-VersionInfoDescription=WinBtrfs Btrfs filesystem driver installer for Windows (compression disabled)
+VersionInfoDescription=ButterNT Btrfs filesystem driver installer for Windows (compression disabled)
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -93,7 +93,7 @@ Source: "{#StageDir}\aarch64\mkbtrfs.exe"; DestDir: "{app}\aarch64"; Flags: igno
 #endif
 
 [Registry]
-; Documented WinBtrfs Secure Boot Code Integrity policy registry tweak
+; Documented ButterNT Secure Boot Code Integrity policy registry tweak
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\CI\Policy"; ValueType: dword; ValueName: "UpgradedSystem"; ValueData: "1"; Tasks: upgradedsystem
 
 ; Explicit disabled-compression driver defaults
@@ -106,10 +106,10 @@ Name: "{group}\Apply Secure Boot CI Policy Tweak"; Filename: "{app}\apply-secure
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
 
 [Run]
-; Install WinBtrfs driver, shell extension, and service from INF (flag 128 = no premature reboot)
-Filename: "{sys}\rundll32.exe"; Parameters: "setupapi.dll,InstallHinfSection DefaultInstall 128 {app}\btrfs.inf"; StatusMsg: "Installing WinBtrfs filesystem driver and shell extension..."; Flags: runhidden waituntilterminated
+; Install ButterNT driver, shell extension, and service from INF (flag 128 = no premature reboot)
+Filename: "{sys}\rundll32.exe"; Parameters: "setupapi.dll,InstallHinfSection DefaultInstall 128 {app}\btrfs.inf"; StatusMsg: "Installing ButterNT filesystem driver and shell extension..."; Flags: runhidden waituntilterminated
 ; Stage PnP volume driver into Windows Driver Store
-Filename: "{sys}\pnputil.exe"; Parameters: "/add-driver ""{app}\btrfs-vol.inf"" /install"; StatusMsg: "Registering WinBtrfs volume driver package..."; Flags: runhidden waituntilterminated
+Filename: "{sys}\pnputil.exe"; Parameters: "/add-driver ""{app}\btrfs-vol.inf"" /install"; StatusMsg: "Registering ButterNT volume driver package..."; Flags: runhidden waituntilterminated
 ; Optional: remove Windows 11 / Server 2025+ cross-certificate driver block policy
 Filename: "{sys}\CiTool.exe"; Parameters: "--remove-policy ""{{8F9CB695-5D48-48D6-A329-7202B44607E3}"""; StatusMsg: "Removing cross-certificate driver block policy..."; Flags: runhidden waituntilterminated; Tasks: removecipolicy; Check: FileExists(ExpandConstant('{sys}\CiTool.exe'))
 
