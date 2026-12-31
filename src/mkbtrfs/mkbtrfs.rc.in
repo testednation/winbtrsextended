@@ -72,7 +72,7 @@ BEGIN
             VALUE "InternalName", "mkbtrfs"
             VALUE "LegalCopyright", "Copyright (c) Mark Harmstone 2016-26"
             VALUE "OriginalFilename", "mkbtrfs.exe"
-            VALUE "ProductName", "WinBtrfs"
+            VALUE "ProductName", "ButterNT"
             VALUE "ProductVersion", "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@"
         END
     END

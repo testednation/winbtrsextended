@@ -1,4 +1,4 @@
-# Uninstall WinBtrfs driver packages and disable service cleanly
+# Uninstall ButterNT driver packages and disable service cleanly
 $ErrorActionPreference = 'SilentlyContinue'
 
 # Remove btrfs.inf and btrfs-vol.inf entries from Windows Driver Store

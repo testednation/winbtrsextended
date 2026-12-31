@@ -29,10 +29,10 @@ static const GUID CLSID_ShellBtrfsContextMenu = { 0x2690b74f, 0xf353, 0x422d, { 
 static const GUID CLSID_ShellBtrfsPropSheet = { 0x2690b74f, 0xf353, 0x422d, { 0xbb, 0x12, 0x40, 0x15, 0x81, 0xee, 0xf8, 0xf2 } };
 static const GUID CLSID_ShellBtrfsVolPropSheet = { 0x2690b74f, 0xf353, 0x422d, { 0xbb, 0x12, 0x40, 0x15, 0x81, 0xee, 0xf8, 0xf3 } };
 
-#define COM_DESCRIPTION_ICON_HANDLER L"WinBtrfs shell extension (icon handler)"
-#define COM_DESCRIPTION_CONTEXT_MENU L"WinBtrfs shell extension (context menu)"
-#define COM_DESCRIPTION_PROP_SHEET L"WinBtrfs shell extension (property sheet)"
-#define COM_DESCRIPTION_VOL_PROP_SHEET L"WinBtrfs shell extension (volume property sheet)"
+#define COM_DESCRIPTION_ICON_HANDLER L"ButterNT shell extension (icon handler)"
+#define COM_DESCRIPTION_CONTEXT_MENU L"ButterNT shell extension (context menu)"
+#define COM_DESCRIPTION_PROP_SHEET L"ButterNT shell extension (property sheet)"
+#define COM_DESCRIPTION_VOL_PROP_SHEET L"ButterNT shell extension (volume property sheet)"
 #define ICON_OVERLAY_NAME L"WinBtrfs"
 
 typedef enum _PROCESS_DPI_AWARENESS {

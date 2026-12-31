@@ -63,7 +63,7 @@ jobs:
       - name: Upload MinGW x86 binaries
         uses: actions/upload-artifact@v4
         with:
-          name: winbtrfs-x86
+          name: butternt-x86
           path: out/x86/*
 
   build-windows-and-package:
@@ -81,7 +81,7 @@ jobs:
       - name: Download x86 binaries
         uses: actions/download-artifact@v4
         with:
-          name: winbtrfs-x86
+          name: butternt-x86
           path: dist/stage/x86
 
       - name: Install WDK ${{ env.WDK_VERSION }} NuGet packages
@@ -179,7 +179,7 @@ jobs:
           } else {
             throw "Failed to parse version from CMakeLists.txt"
           }
-          Write-Host "Packaging WinBtrfs v$ver"
+          Write-Host "Packaging ButterNT v$ver"
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
           Copy-Item src/btrfs.inf, src/btrfs-vol.inf, installer/apply-secureboot-tweak.reg, installer/uninstall-driver.ps1, LICENCE, README.md dist/stage/
@@ -246,20 +246,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
           # Create portable ZIP
-          $portableZip = "dist\WinBtrfs-$ver-portable.zip"
+          $portableZip = "dist\ButterNT-$ver-portable.zip"
           if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
           Compress-Archive -Path "dist\stage\*" -DestinationPath $portableZip -CompressionLevel Optimal
 
           # Create PDB symbols ZIP
-          $pdbZip = "dist\WinBtrfs-$ver-pdb.zip"
+          $pdbZip = "dist\ButterNT-$ver-pdb.zip"
           if (Test-Path $pdbZip) { Remove-Item $pdbZip -Force }
           Compress-Archive -Path "dist\pdb\*" -DestinationPath $pdbZip -CompressionLevel Optimal
 
           # Generate SHA256SUMS.txt
           $releaseFiles = @(
-            "dist\WinBtrfs-$ver-Setup.exe",
-            "dist\WinBtrfs-$ver-portable.zip",
-            "dist\WinBtrfs-$ver-pdb.zip"
+            "dist\ButterNT-$ver-Setup.exe",
+            "dist\ButterNT-$ver-portable.zip",
+            "dist\ButterNT-$ver-pdb.zip"
           )
           $sums = foreach ($rf in $releaseFiles) {
             $h = (Get-FileHash -Path $rf -Algorithm SHA256).Hash.ToLower()
@@ -271,11 +271,11 @@ jobs:
       - name: Upload Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: winbtrfs-release-${{ steps.package.outputs.version }}
+          name: butternt-release-${{ steps.package.outputs.version }}
           path: |
-            dist/WinBtrfs-*-Setup.exe
-            dist/WinBtrfs-*-portable.zip
-            dist/WinBtrfs-*-pdb.zip
+            dist/ButterNT-*-Setup.exe
+            dist/ButterNT-*-portable.zip
+            dist/ButterNT-*-pdb.zip
             dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release
@@ -287,25 +287,25 @@ jobs:
           $tag = $env:GITHUB_REF_NAME
           $ver = "${{ steps.package.outputs.version }}"
           $notes = @"
-          ## WinBtrfs v$ver (No-Compression & Secure Boot Edition)
+          ## ButterNT v$ver (No-Compression & Secure Boot Edition)
 
           ### Highlights
           - **Write compression disabled** (`WINBTRFS_DISABLE_COMPRESSION`): All newly written regular and inline extents are stored uncompressed; registry `Compress`/`CompressForce` flags are forced off; inode compression inheritance and shell extension compression toggles are disabled. Reading existing Linux-compressed extents (zlib, LZO, Zstd) remains fully supported.
-          - **Secure Boot Code Integrity policy tweak (`UpgradedSystem = 1`)**: Built into both `btrfs.inf`, `WinBtrfs-$ver-Setup.exe`, and standalone `apply-secureboot-tweak.reg` (`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`) so Secure Boot can remain enabled (reboot required).
+          - **Secure Boot Code Integrity policy tweak (`UpgradedSystem = 1`)**: Built into both `btrfs.inf`, `ButterNT-$ver-Setup.exe`, and standalone `apply-secureboot-tweak.reg` (`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\UpgradedSystem = 1`) so Secure Boot can remain enabled (reboot required).
           - **Latest Windows Server Insider & WDK `${{ env.WDK_VERSION }}` updates**: Added `FileStatBasicInformation` (class 77) support for Windows 11 24H2/25H2/26H2, Windows Server 2025, and Windows Server 2028 (vNext) Insider Preview (Build 29706+); updated `btrfs.cdf` to SHA-256 (`CatalogVersion=2`) with Server 2022/2025 and 24H2/25H2 OS attributes; built natively with MSVC + WDK `${{ env.WDK_VERSION }}`.
-          - **Inno Setup 6 Installer (`WinBtrfs-$ver-Setup.exe`)**: Automated elevated driver + shell extension installation (`amd64` + `x86` + `aarch64` where built), `UpgradedSystem=1` registry tweak, disabled compression defaults, optional Windows 11 / Server 2025+ cross-certificate policy removal via `CiTool.exe`, PATH setup for `mkbtrfs.exe`, and clean `pnputil` uninstaller.
+          - **Inno Setup 6 Installer (`ButterNT-$ver-Setup.exe`)**: Automated elevated driver + shell extension installation (`amd64` + `x86` + `aarch64` where built), `UpgradedSystem=1` registry tweak, disabled compression defaults, optional Windows 11 / Server 2025+ cross-certificate policy removal via `CiTool.exe`, PATH setup for `mkbtrfs.exe`, and clean `pnputil` uninstaller.
 
           ### Release Artifacts
-          - `WinBtrfs-$ver-Setup.exe` — Inno Setup 6 Windows Installer
-          - `WinBtrfs-$ver-portable.zip` — Portable driver package (`btrfs.inf`, `btrfs-vol.inf`, `btrfs.cat`, `amd64/`, `x86/`, helper scripts)
-          - `WinBtrfs-$ver-pdb.zip` — Debug symbols (PDBs)
+          - `ButterNT-$ver-Setup.exe` — Inno Setup 6 Windows Installer
+          - `ButterNT-$ver-portable.zip` — Portable driver package (`btrfs.inf`, `btrfs-vol.inf`, `btrfs.cat`, `amd64/`, `x86/`, helper scripts)
+          - `ButterNT-$ver-pdb.zip` — Debug symbols (PDBs)
           - `SHA256SUMS.txt` — SHA-256 verification checksums
           "@
           $exists = $false
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -eq 0) { $exists = $true }
           if ($exists) {
-            gh release upload $tag "dist\WinBtrfs-$ver-Setup.exe" "dist\WinBtrfs-$ver-portable.zip" "dist\WinBtrfs-$ver-pdb.zip" "dist\SHA256SUMS.txt" --clobber --repo $env:GITHUB_REPOSITORY
+            gh release upload $tag "dist\ButterNT-$ver-Setup.exe" "dist\ButterNT-$ver-portable.zip" "dist\ButterNT-$ver-pdb.zip" "dist\SHA256SUMS.txt" --clobber --repo $env:GITHUB_REPOSITORY
           } else {
-            gh release create $tag "dist\WinBtrfs-$ver-Setup.exe" "dist\WinBtrfs-$ver-portable.zip" "dist\WinBtrfs-$ver-pdb.zip" "dist\SHA256SUMS.txt" --title "WinBtrfs v$ver" --notes $notes --repo $env:GITHUB_REPOSITORY
+            gh release create $tag "dist\ButterNT-$ver-Setup.exe" "dist\ButterNT-$ver-portable.zip" "dist\ButterNT-$ver-pdb.zip" "dist\SHA256SUMS.txt" --title "ButterNT v$ver" --notes $notes --repo $env:GITHUB_REPOSITORY
           }

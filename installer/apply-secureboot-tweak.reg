@@ -1,12 +1,12 @@
 Windows Registry Editor Version 5.00
 
-; WinBtrfs Secure Boot Code Integrity policy tweak (UpgradedSystem = 1)
-; Allows WinBtrfs to load on Windows 10/11 and Windows Server 2025/Insider
+; ButterNT Secure Boot Code Integrity policy tweak (UpgradedSystem = 1)
+; Allows ButterNT to load on Windows 10/11 and Windows Server 2025/Insider
 ; while keeping Secure Boot enabled. Reboot required after applying.
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\CI\Policy]
 "UpgradedSystem"=dword:00000001
 
-; Explicitly keep WinBtrfs write compression disabled
+; Explicitly keep ButterNT write compression disabled
 [HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\btrfs]
 "Compress"=dword:00000000
 "CompressForce"=dword:00000000
